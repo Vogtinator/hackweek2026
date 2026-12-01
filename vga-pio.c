@@ -38,19 +38,22 @@
 #include "vsync.pio.h"
 #include "rgb.pio.h"
 
+#define SCREEN_WIDTH 320
+#define SCREEN_HEIGHT 240
 
 // VGA timing constants
 #define H_ACTIVE   655    // (active + frontporch - 1) - one cycle delay for mov
 #define V_ACTIVE   479    // (active - 1)
-#define RGB_ACTIVE 319    // (horizontal active)/2 - 1
-
-// Length of the pixel array, and number of DMA transfers
-#define TXCOUNT ((V_ACTIVE+1)*(RGB_ACTIVE+1)) // Total pixels
+#define V_MARGIN   (V_ACTIVE+1-SCREEN_HEIGHT)
+#define RGB_ACTIVE (SCREEN_WIDTH-1)    // (horizontal active)/2 - 1
 
 // Pixel color array that is DMA's to the PIO machines and
 // a pointer to the ADDRESS of this color array.
 // Note that this array is automatically initialized to all 0's (black)
 static unsigned char * address_pointer = NULL;
+
+// Color of the margin
+static unsigned char margin_color = 0;
 
 // Give the I/O pins that we're using some names that make sense
 #define HSYNC     16
@@ -112,6 +115,7 @@ void vga_pio_init() {
     // DMA channels - 0 sends color data, 1 reconfigures and restarts 0
     int rgb_chan_0 = 0;
     int rgb_chan_1 = 1;
+    int margin_chan = 2;
 
     // Channel Zero (sends color data to PIO VGA machine)
     dma_channel_config c0 = dma_channel_get_default_config(rgb_chan_0);  // default configs
@@ -119,14 +123,31 @@ void vga_pio_init() {
     channel_config_set_read_increment(&c0, true);                        // yes read incrementing
     channel_config_set_write_increment(&c0, false);                      // no write incrementing
     channel_config_set_dreq(&c0, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
-    channel_config_set_chain_to(&c0, rgb_chan_1);                        // chain to other channel
+    channel_config_set_chain_to(&c0, margin_chan);                        // chain to other channel
 
     dma_channel_configure(
         rgb_chan_0,                 // Channel to be configured
         &c0,                        // The configuration we just created
         &pio->txf[rgb_sm],          // write address (RGB PIO TX FIFO)
         address_pointer,            // The initial read address (pixel color array)
-        TXCOUNT,                    // Number of transfers; in this case each is 1 byte.
+        SCREEN_HEIGHT*SCREEN_WIDTH, // Number of transfers; in this case each is 1 byte.
+        false                       // Don't start immediately.
+    );
+
+    // Channel Two (sends margin data to PIO VGA machine)
+    dma_channel_config c2 = dma_channel_get_default_config(margin_chan); // default configs
+    channel_config_set_transfer_data_size(&c2, DMA_SIZE_8);              // 8-bit txfers
+    channel_config_set_read_increment(&c2, false);                       // no read incrementing
+    channel_config_set_write_increment(&c2, false);                      // no write incrementing
+    channel_config_set_dreq(&c2, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
+    channel_config_set_chain_to(&c2, rgb_chan_1);                        // chain to other channel
+
+    dma_channel_configure(
+        margin_chan,                // Channel to be configured
+        &c2,                        // The configuration we just created
+        &pio->txf[rgb_sm],          // write address (RGB PIO TX FIFO)
+        &margin_color,              // Pointer to the margin color
+        V_MARGIN*SCREEN_WIDTH,      // Number of transfers; in this case each is 1 byte.
         false                       // Don't start immediately.
     );
 
