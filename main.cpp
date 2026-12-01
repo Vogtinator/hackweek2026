@@ -12,7 +12,6 @@ const VERTEX triangle[] =
         {100, 0, 0, 0, 0, 2}, //3
 };
 
-
 static COLOR framebuffer[2][SCREEN_WIDTH * SCREEN_HEIGHT];
 
 int main()
@@ -21,7 +20,7 @@ int main()
 
     memset(framebuffer, 0xFF, sizeof(framebuffer));
 
-    vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
+    vga_pio_set_framebuffer(&framebuffer[display_fb][0]);
 
     vga_pio_init();
     nglInit();
