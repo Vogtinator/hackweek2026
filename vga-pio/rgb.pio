@@ -14,10 +14,10 @@ mov x, y 					; Initialize counter variable
 
 wait 1 irq 1 [3]			; Wait for vsync active mode (starts 5 cycles after execution)
 
-; 10 cycles/px / 125MHz: 12.5MHz -> pixel-doubled 25MHz
+; 12 cycles/px / 150MHz: 12.5MHz -> pixel-doubled 25MHz
 colorout:
 	pull block				; Pull color value
-	out pins, 3	[7]			; Push out to pins
+	out pins, 3	[9]			; Push out to pins
 	jmp x-- colorout		; Stay here thru horizontal active mode
 
 .wrap
