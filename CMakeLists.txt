@@ -10,8 +10,6 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
-add_compile_options(-Wall -Wextra -O3)
-
 add_executable(pico_nGL)
 
 # From vga-pio
@@ -21,7 +19,11 @@ pico_generate_pio_header(pico_nGL ${CMAKE_CURRENT_SOURCE_DIR}/vga-pio/hsync.pio)
 pico_generate_pio_header(pico_nGL ${CMAKE_CURRENT_SOURCE_DIR}/vga-pio/vsync.pio)
 pico_generate_pio_header(pico_nGL ${CMAKE_CURRENT_SOURCE_DIR}/vga-pio/rgb.pio)
 
-target_sources(pico_nGL PRIVATE vga-pio/vga.c)
+target_compile_options(pico_nGL PRIVATE -Wall -Wextra -O3)
+
+target_include_directories(pico_nGL PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/nGL)
+
+target_sources(pico_nGL PRIVATE vga-pio.c main.cpp nGL/fastmath.cpp nGL/gl.cpp nGL/gldrawarray.cpp)
 
 target_link_libraries(pico_nGL PRIVATE pico_stdlib hardware_pio hardware_dma)
 
