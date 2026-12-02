@@ -1,8 +1,10 @@
-#include "vga-pio.h"
-
 #include "gl.h"
 #include "gldrawarray.h"
 #include "texturetools.h"
+
+#ifdef PICO_BOARD
+#include "vga-pio.h"
+#endif
 
 #include "SpongeBob SquarePants/spongebob.h"
 
@@ -27,7 +29,7 @@ int main()
 
     memset(framebuffer, 0xFF, sizeof(framebuffer));
 
-#ifdef PICO_PLATFORM
+#ifdef PICO_BOARD
     vga_pio_set_framebuffer(&framebuffer[display_fb][0]);
 
     vga_pio_init();
@@ -59,7 +61,7 @@ int main()
 
         glPopMatrix();
 
-#ifdef PICO_PLATFORM
+#ifdef PICO_BOARD
         vga_pio_wait_vblank();
         display_fb ^= 1;
         vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
