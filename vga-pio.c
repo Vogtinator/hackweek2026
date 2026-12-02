@@ -61,9 +61,23 @@ void vga_pio_set_framebuffer(unsigned char const * const ptr[481])
     address_pointer = ptr;
 }
 
+static volatile int line = 0;
+
 void vga_pio_wait_vblank(void)
 {
-    //while (current_address_pointer != address_pointer) {};
+    while (line > 5) {};
+}
+
+static void row_end_handler(void)
+{
+    int dma_nr_rowdata = 1;
+    dma_channel_acknowledge_irq0(dma_nr_rowdata);
+
+    line++;
+    if (line == 480)
+        line = 0;
+
+    dma_channel_set_read_addr(dma_nr_rowdata, address_pointer[line], true);
 }
 
 static void frame_end_handler(void)
@@ -75,7 +89,7 @@ static void frame_end_handler(void)
     dma_channel_acknowledge_irq0(dma_nr_rowptr);
 
     // Point to the (next) address pointer
-    //dma_channel_set_read_addr(dma_nr_rowptr, address_pointer, true);
+    dma_channel_set_read_addr(dma_nr_rowptr, address_pointer, true);
 
     // Inform that it's now being used
     current_address_pointer = address_pointer;
@@ -122,23 +136,7 @@ void vga_pio_init() {
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 
     // DMA channels - 0 configures DMA 1, 1 sends row color data
-    int dma_nr_rowptr = 0,
-        dma_nr_rowdata = 1;
-
-    // Channel 0 (sends row address to channel 1)
-    dma_channel_config dma_rowptr = dma_channel_get_default_config(dma_nr_rowptr);  // default configs
-    channel_config_set_transfer_data_size(&dma_rowptr, DMA_SIZE_32);              // 8-bit txfers
-    channel_config_set_read_increment(&dma_rowptr, true);                        // yes read incrementing
-    channel_config_set_write_increment(&dma_rowptr, false);                      // no write incrementing
-
-    dma_channel_configure(
-        dma_nr_rowptr,              // Channel to be configured
-        &dma_rowptr,                // The configuration we just created
-        &dma_hw->ch[dma_nr_rowdata].al3_read_addr_trig,    // write address (RGB DMA read address)
-        address_pointer,            // The initial read address (pixel color array)
-        1,                          // Transfer one address
-        false                       // Don't start immediately.
-    );
+    int dma_nr_rowdata = 1;
 
     // Channel One (sends row data to PIO VGA machine)
     dma_channel_config dma_rowdata = dma_channel_get_default_config(dma_nr_rowdata); // default configs
@@ -146,8 +144,7 @@ void vga_pio_init() {
     channel_config_set_read_increment(&dma_rowdata, true);                       // yes read incrementing
     channel_config_set_write_increment(&dma_rowdata, false);                      // no write incrementing
     channel_config_set_dreq(&dma_rowdata, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
-    channel_config_set_chain_to(&dma_rowdata, dma_nr_rowptr);                        // chain to other channel
-    channel_config_set_irq_quiet(&dma_rowdata, true); // Stop when a NULL is written
+    //channel_config_set_chain_to(&dma_rowdata, dma_nr_rowptr);                        // chain to other channel
 
     dma_channel_configure(
         dma_nr_rowdata,                // Channel to be configured
@@ -160,7 +157,7 @@ void vga_pio_init() {
 
     // Raise IRQ on stop, to refill and restart
     dma_channel_set_irq0_enabled(dma_nr_rowdata, true);
-    irq_set_exclusive_handler(DMA_IRQ_0, frame_end_handler);
+    irq_set_exclusive_handler(DMA_IRQ_0, row_end_handler);
     irq_set_enabled(DMA_IRQ_0, true);
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -180,5 +177,5 @@ void vga_pio_init() {
     // start them all simultaneously anyway.
     pio_enable_sm_mask_in_sync(pio, ((1u << hsync_sm) | (1u << vsync_sm) | (1u << rgb_sm)));
 
-    frame_end_handler();
+    row_end_handler();
 }
