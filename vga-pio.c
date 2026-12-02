@@ -56,11 +56,9 @@ static unsigned char * address_pointer = NULL;
 static unsigned char margin_color = 0;
 
 // Give the I/O pins that we're using some names that make sense
-#define HSYNC     16
-#define VSYNC     17
-#define RED_PIN   18
-#define GREEN_PIN 19
-#define BLUE_PIN  20
+#define HSYNC_PIN 14
+#define VSYNC_PIN 15
+#define RGB_PIN   16
 
 void vga_pio_set_framebuffer(unsigned char *ptr)
 {
@@ -103,9 +101,9 @@ void vga_pio_init() {
     // Why not create these programs here? By putting the initialization function in
     // the pio file, then all information about how to use/setup that state machine
     // is consolidated in one place. Here in the C, we then just import and use it.
-    hsync_program_init(pio, hsync_sm, hsync_offset, HSYNC);
-    vsync_program_init(pio, vsync_sm, vsync_offset, VSYNC);
-    rgb_program_init(pio, rgb_sm, rgb_offset, RED_PIN);
+    hsync_program_init(pio, hsync_sm, hsync_offset, HSYNC_PIN);
+    vsync_program_init(pio, vsync_sm, vsync_offset, VSYNC_PIN);
+    rgb_program_init(pio, rgb_sm, rgb_offset, RGB_PIN);
 
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////
