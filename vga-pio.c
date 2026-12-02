@@ -39,35 +39,46 @@
 #include "rgb.pio.h"
 
 #define SCREEN_WIDTH 320
-#define SCREEN_HEIGHT 240
+#define SCREEN_HEIGHT 480
 
 // VGA timing constants
 #define H_ACTIVE   655    // (active + frontporch - 1) - one cycle delay for mov
 #define V_ACTIVE   479    // (active - 1)
-#define V_MARGIN   (V_ACTIVE+1-SCREEN_HEIGHT)
 #define RGB_ACTIVE (SCREEN_WIDTH-1)    // (horizontal active)/2 - 1
 
-// Pixel color array that is DMA's to the PIO machines and
-// a pointer to the ADDRESS of this color array.
-// Note that this array is automatically initialized to all 0's (black)
-static unsigned char * address_pointer = NULL;
-
-// Color of the margin
-static unsigned char margin_color = 0;
+// Pointer to 480 pointers to row data
+static const unsigned char * const * address_pointer = NULL;
+static const unsigned char * const * current_address_pointer = NULL;
 
 // Give the I/O pins that we're using some names that make sense
 #define HSYNC_PIN 14
 #define VSYNC_PIN 15
 #define RGB_PIN   16
 
-void vga_pio_set_framebuffer(unsigned char *ptr)
+void vga_pio_set_framebuffer(unsigned char const * const ptr[481])
 {
+    // TODO: atomic?
     address_pointer = ptr;
 }
 
-void vga_pio_wait_vblank()
+void vga_pio_wait_vblank(void)
 {
-    dma_channel_wait_for_finish_blocking(0);
+    //while (current_address_pointer != address_pointer) {};
+}
+
+static void frame_end_handler(void)
+{
+    // DMA channels - 0 configures DMA 1, 1 sends row color data
+    int dma_nr_rowptr = 0;
+
+    // Ack IRQ
+    dma_channel_acknowledge_irq0(dma_nr_rowptr);
+
+    // Point to the (next) address pointer
+    //dma_channel_set_read_addr(dma_nr_rowptr, address_pointer, true);
+
+    // Inform that it's now being used
+    current_address_pointer = address_pointer;
 }
 
 void vga_pio_init() {
@@ -110,60 +121,47 @@ void vga_pio_init() {
     // ===========================-== DMA Data Channels =================================================
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 
-    // DMA channels - 0 sends color data, 1 reconfigures and restarts 0
-    int rgb_chan_0 = 0;
-    int rgb_chan_1 = 1;
-    int margin_chan = 2;
+    // DMA channels - 0 configures DMA 1, 1 sends row color data
+    int dma_nr_rowptr = 0,
+        dma_nr_rowdata = 1;
 
-    // Channel Zero (sends color data to PIO VGA machine)
-    dma_channel_config c0 = dma_channel_get_default_config(rgb_chan_0);  // default configs
-    channel_config_set_transfer_data_size(&c0, DMA_SIZE_8);              // 8-bit txfers
-    channel_config_set_read_increment(&c0, true);                        // yes read incrementing
-    channel_config_set_write_increment(&c0, false);                      // no write incrementing
-    channel_config_set_dreq(&c0, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
-    channel_config_set_chain_to(&c0, margin_chan);                        // chain to other channel
+    // Channel 0 (sends row address to channel 1)
+    dma_channel_config dma_rowptr = dma_channel_get_default_config(dma_nr_rowptr);  // default configs
+    channel_config_set_transfer_data_size(&dma_rowptr, DMA_SIZE_32);              // 8-bit txfers
+    channel_config_set_read_increment(&dma_rowptr, true);                        // yes read incrementing
+    channel_config_set_write_increment(&dma_rowptr, false);                      // no write incrementing
 
     dma_channel_configure(
-        rgb_chan_0,                 // Channel to be configured
-        &c0,                        // The configuration we just created
-        &pio->txf[rgb_sm],          // write address (RGB PIO TX FIFO)
+        dma_nr_rowptr,              // Channel to be configured
+        &dma_rowptr,                // The configuration we just created
+        &dma_hw->ch[dma_nr_rowdata].al3_read_addr_trig,    // write address (RGB DMA read address)
         address_pointer,            // The initial read address (pixel color array)
-        SCREEN_HEIGHT*SCREEN_WIDTH, // Number of transfers; in this case each is 1 byte.
+        1,                          // Transfer one address
         false                       // Don't start immediately.
     );
 
-    // Channel Two (sends margin data to PIO VGA machine)
-    dma_channel_config c2 = dma_channel_get_default_config(margin_chan); // default configs
-    channel_config_set_transfer_data_size(&c2, DMA_SIZE_8);              // 8-bit txfers
-    channel_config_set_read_increment(&c2, false);                       // no read incrementing
-    channel_config_set_write_increment(&c2, false);                      // no write incrementing
-    channel_config_set_dreq(&c2, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
-    channel_config_set_chain_to(&c2, rgb_chan_1);                        // chain to other channel
+    // Channel One (sends row data to PIO VGA machine)
+    dma_channel_config dma_rowdata = dma_channel_get_default_config(dma_nr_rowdata); // default configs
+    channel_config_set_transfer_data_size(&dma_rowdata, DMA_SIZE_8);              // 8-bit txfers
+    channel_config_set_read_increment(&dma_rowdata, true);                       // yes read incrementing
+    channel_config_set_write_increment(&dma_rowdata, false);                      // no write incrementing
+    channel_config_set_dreq(&dma_rowdata, DREQ_PIO0_TX2) ;                        // DREQ_PIO0_TX2 pacing (FIFO)
+    channel_config_set_chain_to(&dma_rowdata, dma_nr_rowptr);                        // chain to other channel
+    channel_config_set_irq_quiet(&dma_rowdata, true); // Stop when a NULL is written
 
     dma_channel_configure(
-        margin_chan,                // Channel to be configured
-        &c2,                        // The configuration we just created
+        dma_nr_rowdata,                // Channel to be configured
+        &dma_rowdata,                        // The configuration we just created
         &pio->txf[rgb_sm],          // write address (RGB PIO TX FIFO)
-        &margin_color,              // Pointer to the margin color
-        V_MARGIN*SCREEN_WIDTH,      // Number of transfers; in this case each is 1 byte.
+        address_pointer[0],         // Pointer to the RGB data
+        SCREEN_WIDTH,      // Number of transfers; in this case each is 1 byte.
         false                       // Don't start immediately.
     );
 
-    // Channel One (reconfigures the first channel)
-    dma_channel_config c1 = dma_channel_get_default_config(rgb_chan_1);   // default configs
-    channel_config_set_transfer_data_size(&c1, DMA_SIZE_32);              // 32-bit txfers
-    channel_config_set_read_increment(&c1, false);                        // no read incrementing
-    channel_config_set_write_increment(&c1, false);                       // no write incrementing
-    channel_config_set_chain_to(&c1, rgb_chan_0);                         // chain to other channel
-
-    dma_channel_configure(
-        rgb_chan_1,                         // Channel to be configured
-        &c1,                                // The configuration we just created
-        &dma_hw->ch[rgb_chan_0].read_addr,  // Write address (channel 0 read address)
-        &address_pointer,                   // Read address (POINTER TO AN ADDRESS)
-        1,                                  // Number of transfers, in this case each is 4 byte
-        false                               // Don't start immediately.
-    );
+    // Raise IRQ on stop, to refill and restart
+    dma_channel_set_irq0_enabled(dma_nr_rowdata, true);
+    irq_set_exclusive_handler(DMA_IRQ_0, frame_end_handler);
+    irq_set_enabled(DMA_IRQ_0, true);
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////
     /////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -182,9 +180,5 @@ void vga_pio_init() {
     // start them all simultaneously anyway.
     pio_enable_sm_mask_in_sync(pio, ((1u << hsync_sm) | (1u << vsync_sm) | (1u << rgb_sm)));
 
-    // Start DMA channel 0. Once started, the contents of the pixel color array
-    // will be continously DMA's to the PIO machines that are driving the screen.
-    // To change the contents of the screen, we need only change the contents
-    // of that array.
-    dma_start_channel_mask((1u << rgb_chan_0)) ;
+    frame_end_handler();
 }

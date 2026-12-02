@@ -20,6 +20,43 @@ const VERTEX triangle[] =
 
 static COLOR framebuffer[2][SCREEN_WIDTH * SCREEN_HEIGHT];
 
+#define ROW_PTR(fb, row) &framebuffer[fb][((row)/2) * SCREEN_WIDTH]
+#define ROW_PTR_2(fb, row_start) ROW_PTR(fb, row_start), ROW_PTR(fb, row_start+1)
+#define ROW_PTR_4(fb, row_start) ROW_PTR_2(fb, row_start), ROW_PTR_2(fb, row_start+2)
+#define ROW_PTR_8(fb, row_start) ROW_PTR_4(fb, row_start), ROW_PTR_4(fb, row_start+4)
+#define ROW_PTR_16(fb, row_start) ROW_PTR_8(fb, row_start), ROW_PTR_8(fb, row_start+8)
+#define ROW_PTR_32(fb, row_start) ROW_PTR_16(fb, row_start), ROW_PTR_16(fb, row_start+16)
+#define ROW_PTR_48(fb, row_start) ROW_PTR_32(fb, row_start), ROW_PTR_16(fb, row_start+32)
+
+static COLOR * const framebuffer_rows[2][481] = {
+    {
+        ROW_PTR_48(0, 48*0),
+        ROW_PTR_48(0, 48*1),
+        ROW_PTR_48(0, 48*2),
+        ROW_PTR_48(0, 48*3),
+        ROW_PTR_48(0, 48*4),
+        ROW_PTR_48(0, 48*5),
+        ROW_PTR_48(0, 48*6),
+        ROW_PTR_48(0, 48*7),
+        ROW_PTR_48(0, 48*8),
+        ROW_PTR_48(0, 48*9),
+        NULL,
+    },
+    {
+        ROW_PTR_48(1, 48*0),
+        ROW_PTR_48(1, 48*1),
+        ROW_PTR_48(1, 48*2),
+        ROW_PTR_48(1, 48*3),
+        ROW_PTR_48(1, 48*4),
+        ROW_PTR_48(1, 48*5),
+        ROW_PTR_48(1, 48*6),
+        ROW_PTR_48(1, 48*7),
+        ROW_PTR_48(1, 48*8),
+        ROW_PTR_48(1, 48*9),
+        NULL,
+    }
+};
+
 static ProcessedPosition processed[1024];
 
 void fillRectangle(TEXTURE &tex, const unsigned int x, const unsigned int y, unsigned int w, unsigned int h, const COLOR c)
@@ -36,8 +73,7 @@ int main()
     memset(framebuffer, 0xFF, sizeof(framebuffer));
 
 #ifdef PICO_BOARD
-    vga_pio_set_framebuffer(&framebuffer[display_fb][0]);
-
+    vga_pio_set_framebuffer(framebuffer_rows[display_fb ^ 1]);
     vga_pio_init();
 #endif
     nglInit();
@@ -85,8 +121,8 @@ int main()
         glPopMatrix();
 
 #ifdef PICO_BOARD
+        vga_pio_set_framebuffer(framebuffer_rows[display_fb ^ 1]);
         vga_pio_wait_vblank();
-        vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
 #else
         nglDisplay();
 #endif
