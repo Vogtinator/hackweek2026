@@ -1,4 +1,3 @@
-#include "gl.h"
 #include "vga-pio.h"
 
 #include "gl.h"
