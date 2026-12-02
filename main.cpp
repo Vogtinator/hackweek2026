@@ -45,11 +45,11 @@ int main()
         glPushMatrix();
 		glColor3f(0.4f, 0.7f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-		glTranslatef(0, 0, 400);
+		glTranslatef(0, -100, 400);
 		angle += 1;
 		nglRotateY(angle.normaliseAngle());
 
-        glScale3f(100, 100, 100);
+        glScale3f(200, 200, 200);
 
         bool transformed = false;
         for(auto &&obj : objs_spongebob_h)
