@@ -28,9 +28,11 @@ int main()
 
     memset(framebuffer, 0xFF, sizeof(framebuffer));
 
+#ifdef PICO_PLATFORM
     vga_pio_set_framebuffer(&framebuffer[display_fb][0]);
 
     vga_pio_init();
+#endif
     nglInit();
 
     GLFix angle = 0;
@@ -58,9 +60,13 @@ int main()
 
         glPopMatrix();
 
+#ifdef PICO_PLATFORM
         vga_pio_wait_vblank();
         display_fb ^= 1;
         vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
+#else
+        nglDisplay();
+#endif
     }
 
     // Deinitialize nGL
