@@ -1,11 +1,13 @@
 #include "gl.h"
 #include "gldrawarray.h"
+#include "fastmath.h"
 
 #ifdef PICO_BOARD
 #include "vga-pio.h"
 #endif
 
 #include "geeko/geeko.h"
+#include "geeko/gift.h"
 
 static COLOR framebuffer[2][SCREEN_WIDTH * SCREEN_HEIGHT];
 
@@ -63,12 +65,45 @@ int main()
                 }
 
         bool transformed = false;
-        for(auto &&obj : objs_geeko_h)
+        /*for(auto &&obj : objs_geeko_h)
         {
             glBindTexture(obj->texture);
             nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
             transformed = true;
+        }*/
+        auto *obj = &obj_Geeko;
+        glScale3f(1, GLFix(1) + fast_sin(angle*15)*0.2, 1);
+        glPushMatrix();
+        glBindTexture(obj->texture);
+        glScale3f(100, GLFix(100), 100);
+        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
+        glPopMatrix();
+
+        obj = &obj_Zunge;
+        glPushMatrix();
+        glBindTexture(obj->texture);
+        glTranslatef(0, 52, -52);
+        glScale3f(100, GLFix(100), 100);
+        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
+        glPopMatrix();
+
+        glPushMatrix();
+        glScale3f(20, 20, 20);
+        for(auto &&obj : objs_gift_h)
+        {
+            glBindTexture(obj->texture);
+            nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
+            transformed = true;
         }
+        glPopMatrix();
+
+        obj = &obj_Hut;
+        glBindTexture(obj->texture);
+        glTranslatef(0, 101, -43);
+        nglRotateX(fast_sin(angle * 15 + 45) * 10);
+        glTranslatef(0, -101, 43);
+        glScale3f(100, GLFix(100), 100);
+        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);    
 
         glPopMatrix();
 
