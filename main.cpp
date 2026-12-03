@@ -1,8 +1,11 @@
 #include <cstdlib>
+#include <stdio.h>
 
+#include "font.h"
 #include "gl.h"
 #include "gldrawarray.h"
 #include "fastmath.h"
+#include "nGL/gl.h"
 
 #ifdef PICO_BOARD
 #include "vga-pio.h"
@@ -31,7 +34,11 @@ bool key_was_pressed()
 {
     bool pressed = false;
 
-#ifndef PICO_BOARD
+#ifdef PICO_BOARD
+    char c;
+    if(stdio_usb_in_chars(&c, 1) == 1)
+        pressed = true;
+#else
     SDL_Event event;
     while(SDL_PollEvent(&event))
     {
@@ -83,6 +90,8 @@ int main()
     constexpr const int max_gifts = 3;
     struct { GLFix x, y; GLFix speed; bool grabbed; } gifts[max_gifts];
     int gift_count = 0;
+
+    int gifts_eaten = 0, gifts_missed = 0;
 
     /*gifts[gift_count++] = {
         .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
@@ -162,6 +171,7 @@ int main()
                 if (tongue_out < GLFix(2)) {
                     // Swallowed, remove
                     remove_gift(i);
+                    gifts_eaten++;
                 } else
                     ++i;
             } else {
@@ -170,10 +180,17 @@ int main()
                 if (gift.y < GLFix(-150)) {
                     // Out of sight, remove
                     remove_gift(i);
+                    gifts_missed++;
                 } else
                     ++i;
             }
         }
+
+        char score_text[256];
+        snprintf(score_text, sizeof(score_text), "Eaten: %d", gifts_eaten);
+        drawString(score_text, 0b111111, screen_t, 0, 0);
+        snprintf(score_text, sizeof(score_text), "Missed: %d", gifts_missed);
+        drawString(score_text, 0b111111, screen_t, 0, fontHeight() + 2);
 
         // Render gifts
         for (int i = 0; i < gift_count; ++i) {
@@ -199,8 +216,7 @@ int main()
 
         // Everything below wobbles!
         glScale3f(1, GLFix(1) + fast_sin(frame_time*15)*0.2, 1);
-        // Causes glitched on pico?
-        //nglRotateZ(fast_sin(frame_time*4) * 7);
+        nglRotateZ(fast_sin(frame_time*4) * 7);
 
         // Render geeko
         auto *obj = &obj_Geeko;

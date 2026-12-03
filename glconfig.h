@@ -25,4 +25,4 @@
 
 #define CLIP_PLANE 25
 
-#define MATRIX_STACK_SIZE 2
+#define MATRIX_STACK_SIZE 16

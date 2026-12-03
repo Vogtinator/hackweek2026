@@ -38,11 +38,14 @@ else()
 	set(PLATFORM_LIBS pico_stdlib hardware_pio hardware_dma)
 endif()
 
-target_sources(pico_nGL PRIVATE main.cpp nGL/fastmath.cpp nGL/gl.cpp nGL/gldrawarray.cpp ${PLATFORM_SOURCES})
+target_sources(pico_nGL PRIVATE main.cpp font.cpp nGL/fastmath.cpp nGL/gl.cpp nGL/gldrawarray.cpp ${PLATFORM_SOURCES})
 
 target_link_libraries(pico_nGL PRIVATE ${PLATFORM_LIBS})
 
 if(NOT BUILD_NATIVE)
+	# Allow stdio to USB
+	pico_enable_stdio_usb(pico_nGL 1)
+
 	# must match with executable name
 	pico_add_extra_outputs(pico_nGL)
 endif()
