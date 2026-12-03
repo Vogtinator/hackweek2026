@@ -38,7 +38,6 @@ bool key_was_pressed()
         switch(event.type)
         {
         case SDL_EVENT_KEY_DOWN:
-            printf("Pressed!\n");
             pressed = true;
             break;
         case SDL_EVENT_QUIT:
@@ -74,15 +73,27 @@ int main()
     };
 
     // Tongue state
-    constexpr const int tongue_length = 112;
+    constexpr const GLFix tongue_y_min = GLFix(20), tongue_y_max = GLFix(50);
+    constexpr const GLFix tongue_length = 112;
     enum { TONGUE_IDLE, TONGUE_GOING_OUT, TONGUE_GOING_IN } tongue_state = TONGUE_IDLE;
-    GLFix tongue_out = 0;
+    GLFix tongue_out = 0; // Used with fast_sin, 0-90
 
     // State of gifts
     constexpr const GLFix gift_start_y = 400;
-    constexpr const int max_gifts = 2;
-    struct { GLFix x, y; GLFix speed; } gifts[max_gifts];
+    constexpr const int max_gifts = 3;
+    struct { GLFix x, y; GLFix speed; bool grabbed; } gifts[max_gifts];
     int gift_count = 0;
+
+    /*gifts[gift_count++] = {
+        .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
+        .y = tongue_y_min,
+        .speed = 0,
+    };
+    gifts[gift_count++] = {
+        .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
+        .y = tongue_y_max,
+        .speed = 0,
+    };*/
 
     auto spawn_gift = [&] () {
         if (gift_count == max_gifts)
@@ -92,6 +103,7 @@ int main()
             .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
             .y = gift_start_y,
             .speed = GLFix(3.0f) + GLFix(rand() & 0xFF) / GLFix(40),
+            .grabbed = false,
         };
     };
 
@@ -136,17 +148,31 @@ int main()
             break;
         }
 
-        if ((rand() & 0xFF) < 10)
+        if (gift_count < max_gifts && (rand() & 0xFF) < 10)
             spawn_gift();
 
         for (int i = 0; i < gift_count;) {
-            printf("Gift %d: %d\n", i, int(gifts[i].y));
-            gifts[i].y -= gifts[i].speed;
-            if (gifts[i].y < GLFix(-150)) {
-                // Out of sight, remove
-                remove_gift(i);
-            } else
-                ++i;
+            auto &gift = gifts[i];
+
+            if (gift.y >= tongue_y_min && gift.y <= tongue_y_max
+                && tongue_out > GLFix(80))
+                gift.grabbed = true;
+
+            if (gift.grabbed) {
+                if (tongue_out < GLFix(2)) {
+                    // Swallowed, remove
+                    remove_gift(i);
+                } else
+                    ++i;
+            } else {
+                gift.y -= gift.speed;
+
+                if (gift.y < GLFix(-150)) {
+                    // Out of sight, remove
+                    remove_gift(i);
+                } else
+                    ++i;
+            }
         }
 
         // Render gifts
@@ -154,13 +180,17 @@ int main()
             glPushMatrix();
 
             glTranslatef(100, gifts[i].y, gifts[i].x - 200);
+            if (gifts[i].grabbed)
+                glTranslatef(0, 0, tongue_length - fast_sin(tongue_out) * tongue_length);
+
             glScale3f(20, 20, 20);
+            nglRotateY(frame_time);
 
             bool transformed = false;
             for(auto &&obj : objs_gift_h)
             {
                 glBindTexture(obj->texture);
-                nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
+                nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
                 transformed = true;
             }
 
@@ -169,6 +199,8 @@ int main()
 
         // Everything below wobbles!
         glScale3f(1, GLFix(1) + fast_sin(frame_time*15)*0.2, 1);
+        // Causes glitched on pico?
+        //nglRotateZ(fast_sin(frame_time*4) * 7);
 
         // Render geeko
         auto *obj = &obj_Geeko;
