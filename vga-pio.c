@@ -50,7 +50,7 @@
 static const unsigned char *address_pointer = NULL;
 
 // Number of the DMA channel used for RGB data
-static int dma_nr_rowdata = 0;
+static int dma_nr_rowdata = -1;
 
 // Pointer to the currently used framebuffer
 static const unsigned char *current_address_pointer = NULL;
@@ -70,7 +70,8 @@ void vga_pio_set_framebuffer(const unsigned char *framebuffer)
 
 void vga_pio_wait_vblank(void)
 {
-    while (current_address_pointer != address_pointer) {};
+    //while (current_address_pointer != address_pointer) {};
+    while(line > 5) {};
 }
 
 static void row_end_handler(void)
@@ -83,7 +84,7 @@ static void row_end_handler(void)
 
     // Switch to next row
     line++;
-    if (line == 480) {
+    if (line == SCREEN_HEIGHT) {
         line = 0;
         current_address_pointer = address_pointer;
     }
@@ -130,6 +131,7 @@ void vga_pio_init() {
     /////////////////////////////////////////////////////////////////////////////////////////////////////
 
     // DMA channel for RGB data per row
+    dma_nr_rowdata = dma_claim_unused_channel(true);
 
     // Channel Zero (sends row data to PIO VGA machine)
     dma_channel_config dma_rowdata = dma_channel_get_default_config(dma_nr_rowdata); // default configs

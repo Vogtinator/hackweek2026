@@ -52,7 +52,7 @@
 // a pointer to the ADDRESS of this color array.
 // Note that this array is automatically initialized to all 0's (black)
 unsigned char vga_data_array[TXCOUNT];
-char * address_pointer = &vga_data_array[0] ;
+char * address_pointer = &vga_data_array[0];
 
 // Give the I/O pins that we're using some names that make sense
 #define HSYNC     16
