@@ -5,18 +5,7 @@
 #include "vga-pio.h"
 #endif
 
-#include "SpongeBob SquarePants/spongebob.h"
-
-const VERTEX triangle[] =
-{
-        {0, 0, 0, 0, 0, 1}, // 1
-        {0, 100, 0, 0, 0, 1}, // 2
-        {100, 0, 0, 0, 0, 1}, // 3
-
-        {0, 100, 0, 0, 0, 2}, // 2
-        {0, 0, 0, 0, 0, 2}, // 1
-        {100, 0, 0, 0, 0, 2}, //3
-};
+#include "geeko/geeko.h"
 
 static COLOR framebuffer[2][SCREEN_WIDTH * SCREEN_HEIGHT];
 
@@ -63,18 +52,18 @@ int main()
 		angle += 1;
 		nglRotateY(angle.normaliseAngle());
 
-        glScale3f(200, 200, 200);
+        glScale3f(100, 100, 100);
 
         int x = 0;
         for(int r = 0; r <= 0b11; ++r)
             for(int g = 0; g <= 0b11; ++g)
                 for(int b = 0; b <= 0b11; ++b) {
-                    fillRectangle(screen_t, x, 0, SCREEN_WIDTH / 64, SCREEN_HEIGHT, r | (g << 2) | (b << 4));
+                    fillRectangle(screen_t, x, 0, SCREEN_WIDTH / 64, SCREEN_HEIGHT - x/2, r | (g << 2) | (b << 4));
                     x += SCREEN_WIDTH / 64;
                 }
 
         bool transformed = false;
-        for(auto &&obj : objs_spongebob_h)
+        for(auto &&obj : objs_geeko_h)
         {
             glBindTexture(obj->texture);
             nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
