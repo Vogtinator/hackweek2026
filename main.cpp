@@ -187,17 +187,20 @@ int main()
                 // Render
                 drawStringCenter("SUSE Hackweek 2026!", 0b111111, screen_t, SCREEN_WIDTH / 2, 0);
 
-                char title_text[256] = "How to play:\nPress space to eat presents.\nAvoid bombs.\nThe game is over once you missed 10 presents.\n";
+                char title_text[256] = "How to play:\n\nPress space to eat presents.\nAvoid bombs.\nThe game is over once you missed 10 presents.\n";
                 drawString(title_text, 0b111111, screen_t, 0, 2 * fontHeight());
 
-                int row = 6;
+                int row = 8;
                 snprintf(title_text, sizeof(title_text), "---- HIGH SCORES ----");
                 drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
 
                 for (auto &highscore : highscores) {
                     row++;
                     snprintf(title_text, sizeof(title_text), "%-16s %d", highscore.player_name, highscore.score);
-                    drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
+                    drawString(highscore.player_name, 0b111111, screen_t, 0, row * fontHeight());
+
+                    snprintf(title_text, sizeof(title_text), "%d", highscore.score);
+                    drawString(title_text, 0b111111, screen_t, 100, row * fontHeight());
                 }
 
                 row += 2;
@@ -255,7 +258,7 @@ int main()
                 char title_text[256];
                 snprintf(title_text, sizeof(title_text),
                          "SUSE Hackweek 2026!\nGAME OVER!\n %s, you fed %d presents to the geeko!\n\n"
-                         "Press return to start again.", player_name, gifts_eaten);
+                         "Press return to continue.", player_name, gifts_eaten);
                 drawString(title_text, 0b111111, screen_t, 0, 0);
 
                 // Render gifts
