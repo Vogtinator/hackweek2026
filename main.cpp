@@ -164,8 +164,10 @@ int main()
         for (int i = 0; i < gift_count;) {
             auto &gift = gifts[i];
 
+            auto tongue_extent = fast_sin(tongue_out) * tongue_length;
+
             if (gift.y >= tongue_y_min && gift.y <= tongue_y_max
-                && tongue_out > GLFix(80))
+                && tongue_out >= GLFix(10) && gift.x < tongue_extent)
                 gift.grabbed = true;
 
             if (gift.grabbed) {
