@@ -25,7 +25,7 @@ if(NOT BUILD_NATIVE)
 	pico_generate_pio_header(pico_nGL ${CMAKE_CURRENT_SOURCE_DIR}/vga-pio/rgb.pio)
 endif()
 
-target_compile_options(pico_nGL PRIVATE -Wall -Wextra -O3)
+target_compile_options(pico_nGL PRIVATE -Wall -Wextra -Ofast)
 
 target_include_directories(pico_nGL PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/nGL)
 
