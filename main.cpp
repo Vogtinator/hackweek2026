@@ -30,14 +30,14 @@ void fillRectangle(TEXTURE &tex, const unsigned int x, const unsigned int y, uns
             tex.bitmap[y1 * tex.width + x1] = c;
 }
 
-bool key_was_pressed()
+static char read_pressed_key()
 {
-    bool pressed = false;
-
 #ifdef PICO_BOARD
     char c;
     if(stdio_usb_in_chars(&c, 1) == 1)
-        pressed = true;
+        return c;
+
+    return 0;
 #else
     SDL_Event event;
     while(SDL_PollEvent(&event))
@@ -45,15 +45,14 @@ bool key_was_pressed()
         switch(event.type)
         {
         case SDL_EVENT_KEY_DOWN:
-            pressed = true;
-            break;
+            return event.key.key;
         case SDL_EVENT_QUIT:
             exit(0);
         }
     }
 #endif
 
-    return pressed;
+    return 0;
 }
 
 int main()
@@ -133,24 +132,25 @@ int main()
         glPushMatrix();
 
         glTranslatef(-50, -160, 400);
-        nglRotateY(270);
+        nglRotateY(290);
 
         // Logic
         frame_time += 1;
+        if (frame_time >= 360)
+            frame_time = 0;
+        auto pressed_key = read_pressed_key();
         switch (tongue_state) {
             case TONGUE_IDLE:
-                if (key_was_pressed())
+                if (pressed_key == ' ')
                     tongue_state = TONGUE_GOING_OUT;
             break;
             case TONGUE_GOING_OUT:
-                key_was_pressed(); // Ignore
                 if (tongue_out < GLFix(90))
                     tongue_out += 4;
                 else
                     tongue_state = TONGUE_GOING_IN;
             break;
             case TONGUE_GOING_IN:
-                key_was_pressed(); // Ignore
                 if (tongue_out > GLFix(0))
                     tongue_out -= 4;
                 else
@@ -197,7 +197,7 @@ int main()
         for (int i = 0; i < gift_count; ++i) {
             glPushMatrix();
 
-            glTranslatef(100, gifts[i].y, gifts[i].x - 200);
+            glTranslatef(30, gifts[i].y, gifts[i].x - 150);
             if (gifts[i].grabbed)
                 glTranslatef(0, 0, tongue_length - fast_sin(tongue_out) * tongue_length);
 
