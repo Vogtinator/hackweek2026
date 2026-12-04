@@ -86,6 +86,12 @@ int main()
     // Start screen
     char player_name[16] = "";
 
+    constexpr const int highscore_count = 5;
+    struct Score {
+        char player_name[16] = "Nobody";
+        int score = 0;
+    } highscores[highscore_count];
+
     // Timer for GAME_STARTING
     GLFix frame_time_starting = 0;
 
@@ -169,16 +175,32 @@ int main()
                 if (pressed_key == '\r') {
                     game_state = GAME_STARTING;
                     frame_time_starting = frame_time;
-                    if (!player_name[0])Iggasdf
+                    if (!player_name[0])
                         strcat(player_name, "Player");
                 } else if (isprint(pressed_key) && strlen(player_name) < sizeof(player_name) - 1)
                     player_name[strlen(player_name)] = pressed_key;
 
                 // Render
-                char title_text[256];
+                drawStringCenter("SUSE Hackweek 2026!", 0b111111, screen_t, SCREEN_WIDTH / 2, 0);
+
+                char title_text[256] = "How to play:\nPress space to eat presents.\nThe game is over once you missed 10.\n";
+                drawString(title_text, 0b111111, screen_t, 0, 2 * fontHeight());
+
+                int row = 6;
+                snprintf(title_text, sizeof(title_text), "---- HIGH SCORES ----");
+                drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
+
+                for (auto &highscore : highscores) {
+                    row++;
+                    snprintf(title_text, sizeof(title_text), "%-16s %d", highscore.player_name, highscore.score);
+                    drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
+                }
+
+                row += 2;
                 char cursor = (int(frame_time / 32) & 1) ? '_' : ' ';
-                snprintf(title_text, sizeof(title_text), "SUSE Hackweek 2026!\nEnter your name to start: %s%c", player_name, cursor);
-                drawString(title_text, 0b111111, screen_t, 0, 0);
+                snprintf(title_text, sizeof(title_text), "Enter your name to start: %s%c", player_name, cursor);
+                drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
+
                 continue;
             }
             case GAME_STARTING:
@@ -195,8 +217,21 @@ int main()
                 continue;
             }
             case GAME_RUNNING:
-                if (gifts_missed >= 10)
+                if (gifts_missed >= 10) {
                     game_state = GAME_OVER;
+
+                    // Insert high score entry
+                    for (int i = 0; i < highscore_count; ++i) {
+                        if (gifts_eaten < highscores[i].score)
+                            continue;
+
+                        memmove(highscores + i + 1, highscores + i, sizeof(highscores[0]) * (highscore_count - i - 1));
+
+                        strcpy(highscores[i].player_name, player_name);
+                        highscores[i].score = gifts_eaten;
+                        break;
+                    }
+                }
 
                 // Continue with rest of function
                 break;
