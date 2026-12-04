@@ -151,6 +151,7 @@ void vga_pio_init() {
     // Raise IRQ on stop, to switch to the next row
     dma_channel_set_irq0_enabled(dma_nr_rowdata, true);
     irq_set_exclusive_handler(DMA_IRQ_0, row_end_handler);
+    irq_set_priority(DMA_IRQ_0, PICO_HIGHEST_IRQ_PRIORITY);
     irq_set_enabled(DMA_IRQ_0, true);
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////
