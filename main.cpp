@@ -177,7 +177,7 @@ int main()
             {
                 // Logic
                 if (pressed_key == '\r') {
-                    game_state = GAME_STARTING;
+                    game_state = GAME_RUNNING;
                     frame_time_starting = frame_time;
                     if (!player_name[0])
                         strcat(player_name, "Player");
