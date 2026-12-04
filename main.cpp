@@ -1,4 +1,6 @@
 #include <cstdlib>
+#include <cstring>
+#include <ctype.h>
 #include <stdio.h>
 
 #include "font.h"
@@ -78,6 +80,15 @@ int main()
         .bitmap = nullptr,
     };
 
+    // Game state
+    enum { GAME_START_SCREEN, GAME_STARTING, GAME_RUNNING, GAME_OVER } game_state = GAME_START_SCREEN;
+
+    // Start screen
+    char player_name[16] = "";
+
+    // Timer for GAME_STARTING
+    GLFix frame_time_starting = 0;
+
     // Tongue state
     constexpr const GLFix tongue_y_min = GLFix(20), tongue_y_max = GLFix(50);
     constexpr const GLFix tongue_length = 112;
@@ -86,11 +97,20 @@ int main()
 
     // State of gifts
     constexpr const GLFix gift_start_y = 400;
-    constexpr const int max_gifts = 3;
+    constexpr const int max_gifts = 1;
     struct { GLFix x, y; GLFix speed; bool grabbed; } gifts[max_gifts];
     int gift_count = 0;
 
     int gifts_eaten = 0, gifts_missed = 0;
+
+    auto new_game = [&] () {
+        memset(player_name, 0, sizeof(player_name));
+        tongue_state = TONGUE_IDLE;
+        tongue_out = 0;
+        gifts_eaten = gift_count = gifts_missed = 0;
+    };
+
+    new_game();
 
     // To show tongue target area
     /* gifts[gift_count++] = {
@@ -111,7 +131,7 @@ int main()
         gifts[gift_count++] = {
             .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
             .y = gift_start_y,
-            .speed = GLFix(3.0f) + GLFix(rand() & 0xFF) / GLFix(40),
+            .speed = GLFix(3.0f) + GLFix(rand() & 0xFF) / GLFix(800) * gifts_eaten + GLFix(0.2f) * gifts_eaten,
             .grabbed = false,
         };
     };
@@ -123,11 +143,107 @@ int main()
 
     while(true)
     {
+#ifdef PICO_BOARD
+        vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
+        vga_pio_wait_vblank();
+#endif
+
+        nglDisplay();
+
+        display_fb ^= 1;
+
         nglSetBuffer(&framebuffer[display_fb ^ 1][0]);
         screen_t.bitmap = &framebuffer[display_fb ^ 1][0];
 
         glColor3f(0.4f, 0.7f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+        // Common logic
+        auto pressed_key = read_pressed_key();
+        frame_time += 1;
+
+        switch (game_state) {
+            case GAME_START_SCREEN:
+            {
+                // Logic
+                if (pressed_key == '\r') {
+                    game_state = GAME_STARTING;
+                    frame_time_starting = frame_time;
+                    if (!player_name[0])Iggasdf
+                        strcat(player_name, "Player");
+                } else if (isprint(pressed_key) && strlen(player_name) < sizeof(player_name) - 1)
+                    player_name[strlen(player_name)] = pressed_key;
+
+                // Render
+                char title_text[256];
+                char cursor = (int(frame_time / 32) & 1) ? '_' : ' ';
+                snprintf(title_text, sizeof(title_text), "SUSE Hackweek 2026!\nEnter your name to start: %s%c", player_name, cursor);
+                drawString(title_text, 0b111111, screen_t, 0, 0);
+                continue;
+            }
+            case GAME_STARTING:
+            {
+                // Logic
+                int frames_remaining = 180 - int(frame_time - frame_time_starting);
+                if (frames_remaining <= 0)
+                    game_state = GAME_RUNNING;
+
+                // Render
+                char title_text[256];
+                snprintf(title_text, sizeof(title_text), "SUSE Hackweek 2026!\nGame starts in %d...", (frames_remaining + 59) / 60);
+                drawString(title_text, 0b111111, screen_t, 0, 0);
+                continue;
+            }
+            case GAME_RUNNING:
+                if (gifts_missed >= 10)
+                    game_state = GAME_OVER;
+
+                // Continue with rest of function
+                break;
+            case GAME_OVER:
+            {
+                // Logic
+                if (pressed_key == '\r') {
+                    new_game();
+                    game_state = GAME_START_SCREEN;
+                }
+
+                // Render
+                char title_text[256];
+                snprintf(title_text, sizeof(title_text),
+                         "SUSE Hackweek 2026!\nGAME OVER!\n %s, you fed %d presents to the geeko!\n\n"
+                         "Press return to start again.", player_name, gifts_eaten);
+                drawString(title_text, 0b111111, screen_t, 0, 0);
+
+                // Render gifts
+                int x = 0, y = 0;
+                for (int i = 0; i < gifts_eaten; ++i) {
+                    glPushMatrix();
+
+                    glTranslatef(x - 200, y + 30, 400);
+
+                    glScale3f(15, 15, 15);
+                    nglRotateY(frame_time);
+
+                    x += 50;
+                    if (x >= 440) {
+                        x = 0;
+                        y -= 50;
+                    }
+
+                    bool transformed = false;
+                    for(auto &&obj : objs_gift_h)
+                    {
+                        glBindTexture(obj->texture);
+                        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
+                        transformed = true;
+                    }
+
+                    glPopMatrix();
+                }
+                continue;
+            }
+        }
 
         glPushMatrix();
 
@@ -135,10 +251,6 @@ int main()
         nglRotateY(290);
 
         // Logic
-        frame_time += 1;
-        if (frame_time >= 360)
-            frame_time = 0;
-        auto pressed_key = read_pressed_key();
         switch (tongue_state) {
             case TONGUE_IDLE:
                 if (pressed_key == ' ')
@@ -253,18 +365,9 @@ int main()
         nglRotateX(fast_sin(frame_time * 15 + 45) * 10);
         glTranslatef(0, -101, 43);
         glScale3f(100, GLFix(100), 100);
-        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);    
+        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
 
         glPopMatrix();
-
-#ifdef PICO_BOARD
-        vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
-        vga_pio_wait_vblank();
-#endif
-
-        nglDisplay();
-
-        display_fb ^= 1;
     }
 
     // Deinitialize nGL
