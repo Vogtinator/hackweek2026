@@ -38,7 +38,7 @@ else()
 	set(PLATFORM_LIBS pico_stdlib hardware_pio hardware_dma)
 endif()
 
-target_sources(pico_nGL PRIVATE main.cpp font.cpp nGL/fastmath.cpp nGL/gl.cpp nGL/gldrawarray.cpp ${PLATFORM_SOURCES})
+target_sources(pico_nGL PRIVATE main.cpp font.cpp nGL/fastmath.cpp nGL/gl.cpp nGL/gldrawarray.cpp nGL/texturetools.cpp ${PLATFORM_SOURCES})
 
 target_link_libraries(pico_nGL PRIVATE ${PLATFORM_LIBS})
 

@@ -8,6 +8,7 @@
 #include "gldrawarray.h"
 #include "fastmath.h"
 #include "nGL/gl.h"
+#include "nGL/texturetools.h"
 
 #ifdef PICO_BOARD
 #include "vga-pio.h"
@@ -20,17 +21,13 @@ extern "C" int stdio_usb_in_chars(char *buf, int length);
 
 #include "geeko/geeko.h"
 #include "geeko/gift.h"
+#include "geeko/bomb.h"
+#include "geeko/coffee.h"
+#include "geeko/hackweek.h"
 
 static COLOR framebuffer[2][SCREEN_WIDTH * SCREEN_HEIGHT];
 
 static ProcessedPosition processed[1024];
-
-void fillRectangle(TEXTURE &tex, const unsigned int x, const unsigned int y, unsigned int w, unsigned int h, const COLOR c)
-{
-    for(int y1 = y; y1 < y + h; ++y1)
-        for(int x1 = x; x1 < x + w; ++x1)
-            tex.bitmap[y1 * tex.width + x1] = c;
-}
 
 static char read_pressed_key()
 {
@@ -104,16 +101,21 @@ int main()
     // State of gifts
     constexpr const GLFix gift_start_y = 400;
     constexpr const int max_gifts = 1;
-    struct { GLFix x, y; GLFix speed; bool grabbed; } gifts[max_gifts];
+    struct Gift {
+        GLFix x, y;
+        GLFix speed;
+        bool grabbed;
+        enum { GIFT, BOMB, COFFEE } type;
+    } gifts[max_gifts];
     int gift_count = 0;
 
-    int gifts_eaten = 0, gifts_missed = 0;
+    int gifts_eaten = 0, gifts_missed = 0, bomb_progress = 0, coffees_eaten = 0;
 
     auto new_game = [&] () {
         memset(player_name, 0, sizeof(player_name));
         tongue_state = TONGUE_IDLE;
         tongue_out = 0;
-        gifts_eaten = gift_count = gifts_missed = 0;
+        gifts_eaten = gift_count = gifts_missed = bomb_progress = coffees_eaten = 0;
     };
 
     new_game();
@@ -134,11 +136,13 @@ int main()
         if (gift_count == max_gifts)
             return;
 
+        auto typerand = rand() & 0xFF;
         gifts[gift_count++] = {
             .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
             .y = gift_start_y,
             .speed = GLFix(3.0f) + GLFix(rand() & 0xFF) / GLFix(800) * gifts_eaten + GLFix(0.2f) * gifts_eaten,
             .grabbed = false,
+            .type = typerand < 50 ? Gift::BOMB : Gift::GIFT, // TODO: Fix coffee
         };
     };
 
@@ -183,7 +187,7 @@ int main()
                 // Render
                 drawStringCenter("SUSE Hackweek 2026!", 0b111111, screen_t, SCREEN_WIDTH / 2, 0);
 
-                char title_text[256] = "How to play:\nPress space to eat presents.\nThe game is over once you missed 10.\n";
+                char title_text[256] = "How to play:\nPress space to eat presents.\nAvoid bombs.\nThe game is over once you missed 10 presents.\n";
                 drawString(title_text, 0b111111, screen_t, 0, 2 * fontHeight());
 
                 int row = 6;
@@ -200,6 +204,10 @@ int main()
                 char cursor = (int(frame_time / 32) & 1) ? '_' : ' ';
                 snprintf(title_text, sizeof(title_text), "Enter your name to start: %s%c", player_name, cursor);
                 drawString(title_text, 0b111111, screen_t, 0, row * fontHeight());
+
+                drawTexture(tex_hackweek, screen_t,
+                            0, 0, tex_hackweek.width, tex_hackweek.height,
+                            SCREEN_WIDTH - tex_hackweek.width, SCREEN_HEIGHT - tex_hackweek.height, tex_hackweek.width, tex_hackweek.height);
 
                 continue;
             }
@@ -321,7 +329,18 @@ int main()
                 if (tongue_out < GLFix(2)) {
                     // Swallowed, remove
                     remove_gift(i);
-                    gifts_eaten++;
+
+                    switch (gift.type) {
+                        case Gift::GIFT:
+                            gifts_eaten++;
+                            break;
+                        case Gift::COFFEE:
+                            coffees_eaten++;
+                            break;
+                        case Gift::BOMB:
+                            bomb_progress = 1;
+                            break;
+                    }
                 } else
                     ++i;
             } else {
@@ -330,11 +349,19 @@ int main()
                 if (gift.y < GLFix(-150)) {
                     // Out of sight, remove
                     remove_gift(i);
-                    gifts_missed++;
+
+                    if (gift.type == Gift::GIFT)
+                        gifts_missed++;
                 } else
                     ++i;
             }
         }
+
+        if (bomb_progress > 0)
+            bomb_progress += 2;
+
+        if (bomb_progress >= 45)
+            game_state = GAME_OVER;
 
         // Show score
         char score_text[256];
@@ -351,21 +378,43 @@ int main()
 
         // Render gifts
         for (int i = 0; i < gift_count; ++i) {
+            auto &gift = gifts[i];
+
             glPushMatrix();
 
-            glTranslatef(30, gifts[i].y, gifts[i].x - 150);
-            if (gifts[i].grabbed)
+            glTranslatef(30, gift.y, gift.x - 150);
+            if (gift.grabbed)
                 glTranslatef(0, 0, tongue_length - fast_sin(tongue_out) * tongue_length);
 
             glScale3f(20, 20, 20);
             nglRotateY(frame_time);
 
             bool transformed = false;
-            for(auto &&obj : objs_gift_h)
-            {
-                glBindTexture(obj->texture);
-                nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
-                transformed = true;
+            switch(gift.type) {
+                case Gift::GIFT:
+                    for(auto &&obj : objs_gift_h)
+                    {
+                        glBindTexture(obj->texture);
+                        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
+                        transformed = true;
+                    }
+                    break;
+                case Gift::BOMB:
+                    for(auto &&obj : objs_bomb_h)
+                    {
+                        glBindTexture(obj->texture);
+                        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
+                        transformed = true;
+                    }
+                    break;
+                case Gift::COFFEE:
+                    for(auto &&obj : objs_coffee_h)
+                    {
+                        glBindTexture(obj->texture);
+                        nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, !transformed);
+                        transformed = true;
+                    }
+                    break;
             }
 
             glPopMatrix();
@@ -376,10 +425,13 @@ int main()
         nglRotateZ(fast_sin(frame_time*4) * 7);
 
         // Render geeko
+        auto bomb_scale = fast_sin(bomb_progress) * 15 + 1;
+        glScale3f(bomb_scale, fast_sin(bomb_progress/2) * 12 + 1, bomb_scale);
+
         auto *obj = &obj_Geeko;
         glPushMatrix();
         glBindTexture(obj->texture);
-        glScale3f(100, GLFix(100), 100);
+        glScale3f(100, 100, 100);
         nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
         glPopMatrix();
 
@@ -399,7 +451,7 @@ int main()
         glTranslatef(0, 101, -43);
         nglRotateX(fast_sin(frame_time * 15 + 45) * 10);
         glTranslatef(0, -101, 43);
-        glScale3f(100, GLFix(100), 100);
+        glScale3f(100, 100, 100);
         nglDrawArray(obj->vertices, obj->count_vertices, obj->positions, obj->count_positions, processed, obj->draw_mode, true);
 
         glPopMatrix();
