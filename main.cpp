@@ -225,7 +225,7 @@ int main()
                 continue;
             }
             case GAME_RUNNING:
-                if (gifts_missed >= 10) {
+                if (gifts_missed >= 10 || bomb_progress >= 45) {
                     game_state = GAME_OVER;
 
                     // Insert high score entry
@@ -359,9 +359,6 @@ int main()
 
         if (bomb_progress > 0)
             bomb_progress += 2;
-
-        if (bomb_progress >= 45)
-            game_state = GAME_OVER;
 
         // Show score
         char score_text[256];
