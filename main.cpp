@@ -187,11 +187,18 @@ int main()
             }
         }
 
+        // Show score
         char score_text[256];
         snprintf(score_text, sizeof(score_text), "Eaten: %d", gifts_eaten);
         drawString(score_text, 0b111111, screen_t, 0, 0);
         snprintf(score_text, sizeof(score_text), "Missed: %d", gifts_missed);
         drawString(score_text, 0b111111, screen_t, 0, fontHeight() + 2);
+
+#ifdef FPS_COUNTER
+        // .. and FPS
+        snprintf(score_text, sizeof(score_text), "FPS: %d", fps);
+        drawString(score_text, 0b111111, screen_t, SCREEN_WIDTH - 42, 0);
+#endif
 
         // Render gifts
         for (int i = 0; i < gift_count; ++i) {
