@@ -53,7 +53,7 @@ static const unsigned char *address_pointer = NULL;
 static int dma_nr_rowdata = -1;
 
 // Pointer to the currently used framebuffer
-static const unsigned char *current_address_pointer = NULL;
+static const unsigned char * volatile current_address_pointer = NULL;
 // Next screen line to display
 static volatile int line = 0;
 
@@ -70,8 +70,7 @@ void vga_pio_set_framebuffer(const unsigned char *framebuffer)
 
 void vga_pio_wait_vblank(void)
 {
-    //while (current_address_pointer != address_pointer) {};
-    while(line > 5) {};
+    while (current_address_pointer != address_pointer) {};
 }
 
 static void row_end_handler(void)
