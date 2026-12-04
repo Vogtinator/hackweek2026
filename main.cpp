@@ -93,7 +93,8 @@ int main()
 
     int gifts_eaten = 0, gifts_missed = 0;
 
-    /*gifts[gift_count++] = {
+    // To show tongue target area
+    /* gifts[gift_count++] = {
         .x = (GLFix(rand() & 0xFF) - GLFix(128)) / 4,
         .y = tongue_y_min,
         .speed = 0,
