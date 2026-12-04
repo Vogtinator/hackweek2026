@@ -251,9 +251,9 @@ int main()
 #ifdef PICO_BOARD
         vga_pio_set_framebuffer(&framebuffer[display_fb ^ 1][0]);
         vga_pio_wait_vblank();
-#else
-        nglDisplay();
 #endif
+
+        nglDisplay();
 
         display_fb ^= 1;
     }
